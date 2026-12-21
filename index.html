@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RATEPULSE — Currency &amp; Crypto Converter</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#0b0d10',
+            surface: '#13171d',
+            surfaceHover: '#191f28',
+            line: '#232a35',
+            emeraldPulse: '#10b981',
+            coralPulse: '#ef4444',
+            bluePulse: '#3b82f6',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0b0d10;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0d10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232a35;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Subtle pulse animation for live badge */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .animate-pulse-dot {
+      animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* Swap icon smooth rotation */
+    .swap-btn svg {
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .swap-btn.rotated svg {
+      transform: rotate(180deg);
+    }
+
+    /* Numeric tabular alignment */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0b0d10] text-gray-100 selection:bg-[#3b82f6]/30 selection:text-white">
+
+  <!-- Main Container -->
+  <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+
+    <!-- 1. TOP HEADER BAR -->
+    <header class="mb-6 flex flex-col gap-4 rounded-2xl border border-[#232a35] bg-[#13171d] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3">
+        <!-- Brand Logo -->
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#3b82f6] to-[#10b981] shadow-lg shadow-[#3b82f6]/20">
+          <svg class="h-5 w-5 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13l4-4 4 4 6-8 4 5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight text-white sm:text-xl">
+            RATE<span class="text-[#3b82f6]">PULSE</span>
+          </h1>
+          <p class="text-xs text-gray-400">Live Fiat &amp; Crypto Analytics</p>
+        </div>
+      </div>
+
+      <!-- Status, Timestamp & Refresh -->
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Status Badge -->
+        <div id="statusBadge" class="inline-flex items-center gap-2 rounded-full border border-[#232a35] bg-[#0b0d10] px-3 py-1.5 text-xs font-medium text-gray-300">
+          <span id="statusDot" class="h-2 w-2 rounded-full bg-[#3b82f6] animate-pulse-dot"></span>
+          <span id="statusText">Initializing rates...</span>
+        </div>
+
+        <!-- Last Updated -->
+        <div class="text-xs text-gray-400">
+          Updated: <span id="lastUpdated" class="font-medium text-gray-200 tabular-nums">--:--:--</span>
+        </div>
+
+        <!-- Refresh Button -->
+        <button id="refreshBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-[#232a35] bg-[#0b0d10] px-3.5 py-2 text-xs font-semibold text-gray-200 transition hover:border-[#3b82f6] hover:text-white active:scale-95">
+          <svg id="refreshIcon" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. INTERACTIVE CONVERTER HERO CARD -->
+    <section class="mb-6 rounded-2xl border border-[#232a35] bg-[#13171d] p-5 shadow-xl shadow-black/40 sm:p-6">
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-gray-400">Instant Converter</h2>
+          <p class="mt-0.5 text-xs text-gray-500">Convert seamlessly across 11 major fiat currencies and 7 cryptocurrencies</p>
+        </div>
+
+        <!-- Quick Amount Chips -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="mr-1 text-xs font-medium text-gray-500">Quick:</span>
+          <button type="button" data-amount="10" class="quick-chip rounded-lg border border-[#232a35] bg-[#0b0d10] px-3 py-1.5 text-xs font-semibold text-gray-300 transition hover:border-[#3b82f6] hover:text-white">10</button>
+          <button type="button" data-amount="100" class="quick-chip rounded-lg border border-[#232a35] bg-[#0b0d10] px-3 py-1.5 text-xs font-semibold text-gray-300 transition hover:border-[#3b82f6] hover:text-white">100</button>
+          <button type="button" data-amount="1000" class="quick-chip rounded-lg border border-[#3b82f6]/60 bg-[#3b82f6]/15 px-3 py-1.5 text-xs font-semibold text-[#60a5fa] transition hover:border-[#3b82f6]">1,000</button>
+          <button type="button" data-amount="5000" class="quick-chip rounded-lg border border-[#232a35] bg-[#0b0d10] px-3 py-1.5 text-xs font-semibold text-gray-300 transition hover:border-[#3b82f6] hover:text-white">5,000</button>
+        </div>
+      </div>
+
+      <!-- Converter Grid -->
+      <div class="grid grid-cols-1 items-end gap-4 lg:grid-cols-12">
+        <!-- Amount Input -->
+        <div class="lg:col-span-3">
+          <label for="amountInput" class="mb-1.5 block text-xs font-medium text-gray-400">Amount</label>
+          <input
+            id="amountInput"
+            type="number"
+            min="0"
+            step="any"
+            value="1000"
+            placeholder="0.00"
+            class="w-full rounded-xl border border-[#232a35] bg-[#0b0d10] px-4 py-3 text-lg font-bold text-white tabular-nums outline-none transition focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/20"
+          />
+        </div>
+
+        <!-- From Currency -->
+        <div class="lg:col-span-4">
+          <label for="fromSelect" class="mb-1.5 block text-xs font-medium text-gray-400">From</label>
+          <select
+            id="fromSelect"
+            class="w-full cursor-pointer rounded-xl border border-[#232a35] bg-[#0b0d10] px-4 py-3 text-sm font-semibold text-white outline-none transition focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/20"
+          ></select>
+        </div>
+
+        <!-- Swap Button -->
+        <div class="flex justify-center lg:col-span-1">
+          <button
+            id="swapBtn"
+            type="button"
+            title="Swap currencies"
+            aria-label="Swap currencies"
+            class="swap-btn flex h-12 w-12 items-center justify-center rounded-full border border-[#232a35] bg-[#0b0d10] text-gray-200 transition hover:border-[#3b82f6] hover:bg-[#3b82f6]/10 hover:text-white active:scale-95"
+          >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- To Currency -->
+        <div class="lg:col-span-4">
+          <label for="toSelect" class="mb-1.5 block text-xs font-medium text-gray-400">To</label>
+          <select
+            id="toSelect"
+            class="w-full cursor-pointer rounded-xl border border-[#232a35] bg-[#0b0d10] px-4 py-3 text-sm font-semibold text-white outline-none transition focus:border-[#3b82f6] focus:ring-2 focus:ring-[#3b82f6]/20"
+          ></select>
+        </div>
+      </div>
+
+      <!-- Result Banner -->
+      <div class="mt-6 flex flex-col gap-4 rounded-xl border border-[#232a35] bg-[#0b0d10] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div class="min-w-0">
+          <p id="conversionLabel" class="text-xs font-medium text-gray-400">1,000 USD equals</p>
+          <p id="conversionOutput" class="mt-1 truncate text-2xl font-extrabold tracking-tight text-white tabular-nums sm:text-4xl">
+            —
+          </p>
+          <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 tabular-nums">
+            <span id="unitRate">1 USD = —</span>
+            <span class="text-[#232a35]">|</span>
+            <span id="inverseRate">1 — = — USD</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button
+            id="copyBtn"
+            type="button"
+            class="inline-flex items-center gap-2 rounded-xl bg-[#3b82f6] px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-[#3b82f6]/25 transition hover:bg-[#2563eb] active:scale-95"
+          >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Copy Result
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. DETAILED HISTORICAL TREND CHART CARD -->
+    <section class="mb-6 rounded-2xl border border-[#232a35] bg-[#13171d] p-5 sm:p-6">
+      <div class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 id="chartTitle" class="text-base font-bold text-white sm:text-lg">USD / ETB Historical Trend</h2>
+            <span id="chartPairBadge" class="rounded-md border border-[#232a35] bg-[#0b0d10] px-2 py-0.5 text-[11px] font-semibold text-[#60a5fa]">7D</span>
+          </div>
+          <p class="mt-0.5 text-xs text-gray-400">Click any row in the comparison table below to inspect its trend curve</p>
+        </div>
+
+        <!-- Global Timeframe Toggle -->
+        <div class="inline-flex rounded-xl border border-[#232a35] bg-[#0b0d10] p-1">
+          <button type="button" data-tf="7d" class="tf-btn rounded-lg bg-[#3b82f6] px-3.5 py-1.5 text-xs font-semibold text-white transition">7D</button>
+          <button type="button" data-tf="30d" class="tf-btn rounded-lg px-3.5 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">30D</button>
+        </div>
+      </div>
+
+      <!-- Stat Pills -->
+      <div class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="rounded-xl border border-[#232a35] bg-[#0b0d10] p-3">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-500">Period High</p>
+          <p id="statHigh" class="mt-1 text-sm font-bold text-white tabular-nums">—</p>
+        </div>
+        <div class="rounded-xl border border-[#232a35] bg-[#0b0d10] p-3">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-500">Period Low</p>
+          <p id="statLow" class="mt-1 text-sm font-bold text-white tabular-nums">—</p>
+        </div>
+        <div class="rounded-xl border border-[#232a35] bg-[#0b0d10] p-3">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-500">Average</p>
+          <p id="statAvg" class="mt-1 text-sm font-bold text-white tabular-nums">—</p>
+        </div>
+        <div class="rounded-xl border border-[#232a35] bg-[#0b0d10] p-3">
+          <p class="text-[11px] font-medium uppercase tracking-wide text-gray-500">Period Change</p>
+          <p id="statChange" class="mt-1 text-sm font-bold tabular-nums">—</p>
+        </div>
+      </div>
+
+      <!-- Chart Canvas -->
+      <div class="relative h-64 w-full sm:h-72">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </section>
+
+    <!-- 4. MULTI-CURRENCY & CRYPTO COMPARISON TABLE -->
+    <section class="rounded-2xl border border-[#232a35] bg-[#13171d] p-5 sm:p-6">
+      <div class="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white sm:text-lg">Market Comparison Basket</h2>
+          <p class="mt-0.5 text-xs text-gray-400">
+            Showing <span id="tableAmountLabel" class="font-semibold text-gray-200 tabular-nums">1,000 USD</span> converted across fiat &amp; crypto
+          </p>
+        </div>
+
+        <!-- Table Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Search Box -->
+          <div class="relative w-full sm:w-56">
+            <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Search asset or code..."
+              class="w-full rounded-xl border border-[#232a35] bg-[#0b0d10] py-2 pl-9 pr-3 text-xs text-white placeholder-gray-500 outline-none transition focus:border-[#3b82f6]"
+            />
+          </div>
+
+          <!-- Type Filter Pills -->
+          <div class="inline-flex rounded-xl border border-[#232a35] bg-[#0b0d10] p-1">
+            <button type="button" data-type="all" class="type-btn rounded-lg bg-[#3b82f6] px-3 py-1.5 text-xs font-semibold text-white transition">All</button>
+            <button type="button" data-type="fiat" class="type-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">Fiat</button>
+            <button type="button" data-type="crypto" class="type-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white">Crypto</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Responsive Table Wrapper -->
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[740px] border-collapse text-left">
+          <thead>
+            <tr class="border-b border-[#232a35] text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+              <th class="px-3 py-3">Asset</th>
+              <th class="px-3 py-3">Type</th>
+              <th class="cursor-pointer select-none px-3 py-3 transition hover:text-white" data-sort="rate">
+                Live Rate <span id="sort-rate" class="ml-1 text-gray-600">↕</span>
+              </th>
+              <th class="cursor-pointer select-none px-3 py-3 transition hover:text-white" data-sort="converted">
+                Converted Value <span id="sort-converted" class="ml-1 text-gray-600">↕</span>
+              </th>
+              <th class="cursor-pointer select-none px-3 py-3 transition hover:text-white" data-sort="change">
+                <span id="changeColHeader">7D Change</span> <span id="sort-change" class="ml-1 text-gray-600">↕</span>
+              </th>
+              <th class="px-3 py-3 text-right">Mini Trend</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonBody" class="divide-y divide-[#232a35]/70 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="mt-6 text-center text-xs text-gray-500">
+      RATEPULSE Dashboard • Built with HTML, Tailwind CSS, JavaScript &amp; Chart.js • Historical curves are deterministically modeled from live rates &amp; 24h changes.
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 translate-y-4 rounded-xl border border-[#10b981]/40 bg-[#13171d] px-4 py-2.5 text-xs font-semibold text-[#10b981] opacity-0 shadow-2xl transition-all duration-300">
+    Copied to clipboard!
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ASSET CATALOG & REFERENCE FALLBACK RATES (Anchored to 1 USD)
+    // =========================================================================
+    const ASSETS = [
+      // Fiat Currencies
+      { code: 'USD', name: 'US Dollar', type: 'fiat', symbol: '$', color: '#3b82f6', fallbackPerUsd: 1.0, change24h: 0.0, change7d: 0.0, change30d: 0.0 },
+      { code: 'EUR', name: 'Euro', type: 'fiat', symbol: '€', color: '#6366f1', fallbackPerUsd: 0.923, change24h: -0.14, change7d: 0.42, change30d: -0.85 },
+      { code: 'GBP', name: 'British Pound', type: 'fiat', symbol: '£', color: '#8b5cf6', fallbackPerUsd: 0.789, change24h: 0.19, change7d: 0.68, change30d: 1.12 },
+      { code: 'ETB', name: 'Ethiopian Birr', type: 'fiat', symbol: 'Br', color: '#10b981', fallbackPerUsd: 126.5, change24h: 0.12, change7d: 0.95, change30d: 2.84 },
+      { code: 'JPY', name: 'Japanese Yen', type: 'fiat', symbol: '¥', color: '#ec4899', fallbackPerUsd: 154.2, change24h: -0.31, change7d: -1.15, change30d: 1.64 },
+      { code: 'CAD', name: 'Canadian Dollar', type: 'fiat', symbol: 'C$', color: '#f43f5e', fallbackPerUsd: 1.402, change24h: 0.08, change7d: 0.34, change30d: 0.92 },
+      { code: 'AUD', name: 'Australian Dollar', type: 'fiat', symbol: 'A$', color: '#14b8a6', fallbackPerUsd: 1.534, change24h: -0.22, change7d: -0.58, change30d: -1.41 },
+      { code: 'CNY', name: 'Chinese Yuan', type: 'fiat', symbol: '¥', color: '#ef4444', fallbackPerUsd: 7.24, change24h: 0.05, change7d: 0.18, change30d: 0.47 },
+      { code: 'KES', name: 'Kenyan Shilling', type: 'fiat', symbol: 'KSh', color: '#22c55e', fallbackPerUsd: 129.4, change24h: -0.09, change7d: 0.27, change30d: 0.81 },
+      { code: 'AED', name: 'UAE Dirham', type: 'fiat', symbol: 'د.إ', color: '#06b6d4', fallbackPerUsd: 3.6725, change24h: 0.0, change7d: 0.01, change30d: 0.02 },
+      { code: 'SAR', name: 'Saudi Riyal', type: 'fiat', symbol: '﷼', color: '#16a34a', fallbackPerUsd: 3.75, change24h: 0.0, change7d: 0.01, change30d: -0.01 },
+
+      // Cryptocurrencies
+      { code: 'BTC', name: 'Bitcoin', type: 'crypto', coingeckoId: 'bitcoin', symbol: '₿', color: '#f59e0b', fallbackPerUsd: 1 / 96400, change24h: 2.45, change7d: 6.18, change30d: 14.32 },
+      { code: 'ETH', name: 'Ethereum', type: 'crypto', coingeckoId: 'ethereum', symbol: 'Ξ', color: '#60a5fa', fallbackPerUsd: 1 / 3480, change24h: 1.82, change7d: 4.55, change30d: 10.74 },
+      { code: 'SOL', name: 'Solana', type: 'crypto', coingeckoId: 'solana', symbol: '◎', color: '#a855f7', fallbackPerUsd: 1 / 218, change24h: 3.91, change7d: 8.42, change30d: 21.15 },
+      { code: 'BNB', name: 'BNB', type: 'crypto', coingeckoId: 'binancecoin', symbol: '◈', color: '#eab308', fallbackPerUsd: 1 / 665, change24h: -0.76, change7d: 2.14, change30d: 5.83 },
+      { code: 'XRP', name: 'XRP', type: 'crypto', coingeckoId: 'ripple', symbol: '✕', color: '#38bdf8', fallbackPerUsd: 1 / 2.38, change24h: 4.28, change7d: 11.6, change30d: 28.9 },
+      { code: 'ADA', name: 'Cardano', type: 'crypto', coingeckoId: 'cardano', symbol: '₳', color: '#2563eb', fallbackPerUsd: 1 / 0.94, change24h: -1.35, change7d: 3.12, change30d: 9.48 },
+      { code: 'DOGE', name: 'Dogecoin', type: 'crypto', coingeckoId: 'dogecoin', symbol: 'Ð', color: '#d97706', fallbackPerUsd: 1 / 0.39, change24h: -2.18, change7d: -4.22, change30d: 16.75 },
+    ];
+
+    // Mutable runtime state
+    const state = {
+      ratesPerUsd: {},        // 1 USD = X asset units
+      changes24h: {},         // % change over 24h
+      from: 'USD',
+      to: 'ETB',
+      amount: 1000,
+      timeframe: '7d',        // '7d' | '30d'
+      typeFilter: 'all',      // 'all' | 'fiat' | 'crypto'
+      search: '',
+      sortKey: 'converted',   // 'rate' | 'converted' | 'change'
+      sortDir: 'desc',        // 'asc' | 'desc'
+      chartTarget: 'ETB',     // Asset code shown in main Chart.js graph vs `from`
+      dataSource: 'fallback', // 'live' | 'partial' | 'fallback'
+      chartInstance: null,
+      swapRotated: false,
+    };
+
+    // Initialize fallback rates immediately so UI renders fast
+    ASSETS.forEach((a) => {
+      state.ratesPerUsd[a.code] = a.fallbackPerUsd;
+      state.changes24h[a.code] = a.change24h;
+    });
+
+    // =========================================================================
+    // 2. HELPER UTILITIES
+    // =========================================================================
+    const assetMap = Object.fromEntries(ASSETS.map((a) => [a.code, a]));
+
+    function getRate(fromCode, toCode) {
+      const fromPerUsd = state.ratesPerUsd[fromCode] || 1;
+      const toPerUsd = state.ratesPerUsd[toCode] || 1;
+      return toPerUsd / fromPerUsd;
+    }
+
+    function formatValue(val, code) {
+      if (!isFinite(val)) return '0.00';
+      const abs = Math.abs(val);
+      const isCrypto = assetMap[code]?.type === 'crypto';
+      let maxDecimals = 2;
+
+      if (abs === 0) return '0.00';
+      if (isCrypto) {
+        if (abs < 0.001) maxDecimals = 8;
+        else if (abs < 1) maxDecimals = 6;
+        else if (abs < 100) maxDecimals = 4;
+        else maxDecimals = 2;
+      } else {
+        if (abs < 0.01) maxDecimals = 6;
+        else if (abs < 1) maxDecimals = 4;
+        else maxDecimals = 2;
+      }
+
+      return new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: abs < 0.01 ? 4 : 2,
+        maximumFractionDigits: maxDecimals,
+      }).format(val);
+    }
+
+    function formatPercent(num) {
+      const sign = num > 0 ? '+' : '';
+      return `${sign}${num.toFixed(2)}%`;
+    }
+
+    // Deterministic pseudo-random helper so sparklines never flicker on re-render
+    function seededNoise(seed, i) {
+      const x = Math.sin(seed * 9301 + i * 49297) * 233280;
+      return x - Math.floor(x);
+    }
+
+    function getAssetChange(code, tf) {
+      const asset = assetMap[code];
+      if (!asset) return 0;
+      const base24 = state.changes24h[code] ?? asset.change24h;
+      if (tf === '7d') {
+        // Blend live 24h drift with asset baseline 7d movement
+        return code === 'USD' ? 0 : asset.change7d + (base24 - asset.change24h) * 0.65;
+      }
+      return code === 'USD' ? 0 : asset.change30d + (base24 - asset.change24h) * 1.1;
+    }
+
+    function getPairChange(fromCode, toCode, tf) {
+      const fromPct = getAssetChange(fromCode, tf);
+      const toPct = getAssetChange(toCode, tf);
+      // Approximate pair rate % change: rate = to/from
+      return toPct - fromPct;
+    }
+
+    // Generates a smooth, deterministic series ending precisely at `currentRate`
+    function generateTrendSeries(fromCode, toCode, tf) {
+      const points = tf === '7d' ? 7 : 30;
+      const endRate = getRate(fromCode, toCode);
+      const pctChange = getPairChange(fromCode, toCode, tf);
+      const startRate = endRate / (1 + pctChange / 100);
+      const seed = (fromCode + toCode + tf).split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+
+      const isCryptoPair = assetMap[fromCode]?.type === 'crypto' || assetMap[toCode]?.type === 'crypto';
+      const volatility = isCryptoPair ? (tf === '7d' ? 0.032 : 0.065) : (tf === '7d' ? 0.005 : 0.011);
+
+      const series = [];
+      const labels = [];
+      const now = new Date();
+
+      for (let i = 0; i < points; i++) {
+        const progress = i / (points - 1);
+        const linear = startRate + (endRate - startRate) * progress;
+        const wave = Math.sin(progress * Math.PI * (tf === '7d' ? 2.5 : 4.5) + seed) * 0.45;
+        const jitter = (seededNoise(seed, i) - 0.5) * 1.2;
+        const envelope = Math.sin(progress * Math.PI); // 0 at start & end so endpoints anchor cleanly
+        const value = i === points - 1 ? endRate : linear * (1 + (wave + jitter) * volatility * envelope);
+
+        series.push(Math.max(value, endRate * 0.05));
+
+        const d = new Date(now);
+        d.setDate(now.getDate() - (points - 1 - i));
+        labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+      }
+
+      return { labels, series, pctChange };
+    }
+
+    function createSparklineSVG(series, isPositive) {
+      const width = 108;
+      const height = 30;
+      const pad = 3;
+      const min = Math.min(...series);
+      const max = Math.max(...series);
+      const range = max - min || 1;
+
+      const coords = series.map((val, i) => {
+        const x = pad + (i / (series.length - 1)) * (width - pad * 2);
+        const y = height - pad - ((val - min) / range) * (height - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+
+      const stroke = isPositive ? '#10b981' : '#ef4444';
+      return `
+        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="ml-auto overflow-visible">
+          <polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />
+        </svg>
+      `;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    // =========================================================================
+    // 3. LIVE DATA FETCHING + GRACEFUL FALLBACK
+    // =========================================================================
+    async function fetchLiveRates() {
+      const refreshIcon = document.getElementById('refreshIcon');
+      refreshIcon.classList.add('animate-spin');
+
+      let fiatOk = false;
+      let cryptoOk = false;
+
+      // 1) Fetch Fiat rates (USD base)
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.rates) {
+            ASSETS.filter((a) => a.type === 'fiat').forEach((asset) => {
+              if (typeof data.rates[asset.code] === 'number') {
+                state.ratesPerUsd[asset.code] = data.rates[asset.code];
+              }
+            });
+            fiatOk = true;
+          }
+        }
+      } catch (err) {
+        console.warn('Fiat API unavailable, using fallback rates:', err);
+      }
+
+      // 2) Fetch Crypto prices from CoinGecko
+      try {
+        const ids = ASSETS.filter((a) => a.type === 'crypto').map((a) => a.coingeckoId).join(',');
+        const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          ASSETS.filter((a) => a.type === 'crypto').forEach((asset) => {
+            const entry = data[asset.coingeckoId];
+            if (entry && typeof entry.usd === 'number' && entry.usd > 0) {
+              state.ratesPerUsd[asset.code] = 1 / entry.usd;
+            }
+            if (entry && typeof entry.usd_24h_change === 'number') {
+              state.changes24h[asset.code] = entry.usd_24h_change;
+            }
+          });
+          cryptoOk = true;
+        }
+      } catch (err) {
+        console.warn('CoinGecko API unavailable, using fallback rates:', err);
+      }
+
+      // Update status badge
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+      if (fiatOk && cryptoOk) {
+        state.dataSource = 'live';
+        statusDot.className = 'h-2 w-2 rounded-full bg-[#10b981] animate-pulse-dot';
+        statusText.textContent = 'Live API • Fiat & Crypto';
+      } else if (fiatOk || cryptoOk) {
+        state.dataSource = 'partial';
+        statusDot.className = 'h-2 w-2 rounded-full bg-[#3b82f6] animate-pulse-dot';
+        statusText.textContent = fiatOk ? 'Live Fiat / Cached Crypto' : 'Live Crypto / Cached Fiat';
+      } else {
+        state.dataSource = 'fallback';
+        statusDot.className = 'h-2 w-2 rounded-full bg-amber-400';
+        statusText.textContent = 'Simulated Fallback Mode';
+      }
+
+      document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+      refreshIcon.classList.remove('animate-spin');
+      renderAll();
+    }
+
+    // =========================================================================
+    // 4. UI RENDERERS
+    // =========================================================================
+    function populateSelects() {
+      const fromSelect = document.getElementById('fromSelect');
+      const toSelect = document.getElementById('toSelect');
+
+      const fiatGroup = ASSETS.filter((a) => a.type === 'fiat')
+        .map((a) => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join('');
+      const cryptoGroup = ASSETS.filter((a) => a.type === 'crypto')
+        .map((a) => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join('');
+
+      const optionsHTML = `
+        <optgroup label="Fiat Currencies">${fiatGroup}</optgroup>
+        <optgroup label="Cryptocurrencies">${cryptoGroup}</optgroup>
+      `;
+
+      fromSelect.innerHTML = optionsHTML;
+      toSelect.innerHTML = optionsHTML;
+      fromSelect.value = state.from;
+      toSelect.value = state.to;
+    }
+
+    function renderConverter() {
+      const rate = getRate(state.from, state.to);
+      const inverse = rate > 0 ? 1 / rate : 0;
+      const converted = state.amount * rate;
+
+      document.getElementById('conversionLabel').textContent =
+        `${formatValue(state.amount, state.from)} ${state.from} equals`;
+      document.getElementById('conversionOutput').textContent =
+        `${formatValue(converted, state.to)} ${state.to}`;
+      document.getElementById('unitRate').textContent =
+        `1 ${state.from} = ${formatValue(rate, state.to)} ${state.to}`;
+      document.getElementById('inverseRate').textContent =
+        `1 ${state.to} = ${formatValue(inverse, state.from)} ${state.from}`;
+      document.getElementById('tableAmountLabel').textContent =
+        `${formatValue(state.amount, state.from)} ${state.from}`;
+    }
+
+    function renderChart() {
+      const target = state.chartTarget === state.from ? (state.from === 'USD' ? 'EUR' : 'USD') : state.chartTarget;
+      const { labels, series, pctChange } = generateTrendSeries(state.from, target, state.timeframe);
+      const isPositive = pctChange >= 0;
+      const lineColor = isPositive ? '#10b981' : '#ef4444';
+
+      // Update header & stat pills
+      document.getElementById('chartTitle').textContent = `${state.from} / ${target} Historical Trend`;
+      document.getElementById('chartPairBadge').textContent = state.timeframe.toUpperCase();
+
+      const high = Math.max(...series);
+      const low = Math.min(...series);
+      const avg = series.reduce((a, b) => a + b, 0) / series.length;
+
+      document.getElementById('statHigh').textContent = `${formatValue(high, target)} ${target}`;
+      document.getElementById('statLow').textContent = `${formatValue(low, target)} ${target}`;
+      document.getElementById('statAvg').textContent = `${formatValue(avg, target)} ${target}`;
+
+      const statChange = document.getElementById('statChange');
+      statChange.textContent = formatPercent(pctChange);
+      statChange.className = `mt-1 text-sm font-bold tabular-nums ${isPositive ? 'text-[#10b981]' : 'text-[#ef4444]'}`;
+
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if (state.chartInstance) {
+        state.chartInstance.destroy();
+      }
+
+      const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+      gradient.addColorStop(0, isPositive ? 'rgba(16, 185, 129, 0.28)' : 'rgba(239, 68, 68, 0.28)');
+      gradient.addColorStop(1, 'rgba(11, 13, 16, 0)');
+
+      state.chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: `${state.from} to ${target}`,
+            data: series,
+            borderColor: lineColor,
+            backgroundColor: gradient,
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.35,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointHoverBackgroundColor: lineColor,
+            pointHoverBorderColor: '#0b0d10',
+            pointHoverBorderWidth: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0b0d10',
+              borderColor: '#232a35',
+              borderWidth: 1,
+              titleColor: '#9ca3af',
+              bodyColor: '#ffffff',
+              padding: 10,
+              callbacks: {
+                label: (ctxItem) => ` ${formatValue(ctxItem.parsed.y, target)} ${target}`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#6b7280', font: { size: 11 }, maxTicksLimit: 8 },
+              border: { color: '#232a35' },
+            },
+            y: {
+              grid: { color: 'rgba(35, 42, 53, 0.6)' },
+              ticks: {
+                color: '#6b7280',
+                font: { size: 11 },
+                callback: (value) => formatValue(value, target),
+              },
+              border: { display: false },
+            },
+          },
+        },
+      });
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('comparisonBody');
+      const query = state.search.trim().toLowerCase();
+
+      document.getElementById('changeColHeader').textContent =
+        state.timeframe === '7d' ? '7D Change' : '30D Change';
+
+      // Build rows excluding the active base currency
+      let rows = ASSETS.filter((a) => a.code !== state.from)
+        .filter((a) => state.typeFilter === 'all' || a.type === state.typeFilter)
+        .filter((a) => !query || a.code.toLowerCase().includes(query) || a.name.toLowerCase().includes(query))
+        .map((a) => {
+          const rate = getRate(state.from, a.code);
+          const converted = state.amount * rate;
+          const { series, pctChange } = generateTrendSeries(state.from, a.code, state.timeframe);
+          return { asset: a, rate, converted, change: pctChange, series };
+        });
+
+      // Sort rows
+      rows.sort((a, b) => {
+        const valA = a[state.sortKey];
+        const valB = b[state.sortKey];
+        return state.sortDir === 'asc' ? valA - valB : valB - valA;
+      });
+
+      // Update sort indicator icons
+      ['rate', 'converted', 'change'].forEach((key) => {
+        const el = document.getElementById(`sort-${key}`);
+        if (state.sortKey === key) {
+          el.textContent = state.sortDir === 'asc' ? '↑' : '↓';
+          el.className = 'ml-1 text-[#3b82f6]';
+        } else {
+          el.textContent = '↕';
+          el.className = 'ml-1 text-gray-600';
+        }
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-10 text-center text-xs text-gray-500">
+              No matching currencies or cryptocurrencies found.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(({ asset, rate, converted, change, series }) => {
+        const isPositive = change >= 0;
+        const isSelected = asset.code === state.chartTarget;
+        const typeBadge = asset.type === 'crypto'
+          ? '<span class="rounded-md bg-[#3b82f6]/15 px-2 py-0.5 text-[11px] font-semibold text-[#60a5fa]">Crypto</span>'
+          : '<span class="rounded-md bg-gray-700/40 px-2 py-0.5 text-[11px] font-semibold text-gray-300">Fiat</span>';
+
+        return `
+          <tr
+            data-code="${asset.code}"
+            class="cursor-pointer transition hover:bg-[#191f28] ${isSelected ? 'bg-[#3b82f6]/10' : ''}"
+          >
+            <td class="px-3 py-3.5">
+              <div class="flex items-center gap-3">
+                <div
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                  style="background-color: ${asset.color}25; border: 1px solid ${asset.color}55; color: ${asset.color};"
+                >
+                  ${asset.symbol}
+                </div>
+                <div>
+                  <div class="font-bold text-white">${asset.code}</div>
+                  <div class="text-[11px] text-gray-400">${asset.name}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-3 py-3.5">${typeBadge}</td>
+            <td class="px-3 py-3.5 font-medium text-gray-200 tabular-nums">
+              ${formatValue(rate, asset.code)}
+            </td>
+            <td class="px-3 py-3.5 font-bold text-white tabular-nums">
+              ${formatValue(converted, asset.code)} <span class="text-xs font-medium text-gray-400">${asset.code}</span>
+            </td>
+            <td class="px-3 py-3.5 font-semibold tabular-nums ${isPositive ? 'text-[#10b981]' : 'text-[#ef4444]'}">
+              ${formatPercent(change)}
+            </td>
+            <td class="px-3 py-3.5 text-right">
+              ${createSparklineSVG(series, isPositive)}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderConverter();
+      renderChart();
+      renderTable();
+    }
+
+    // =========================================================================
+    // 5. EVENT LISTENERS
+    // =========================================================================
+    function bindEvents() {
+      // Amount input
+      document.getElementById('amountInput').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        state.amount = isNaN(val) || val < 0 ? 0 : val;
+        renderConverter();
+        renderTable();
+      });
+
+      // From & To selectors
+      document.getElementById('fromSelect').addEventListener('change', (e) => {
+        state.from = e.target.value;
+        if (state.from === state.to) {
+          state.to = state.from === 'USD' ? 'EUR' : 'USD';
+          document.getElementById('toSelect').value = state.to;
+        }
+        if (state.chartTarget === state.from) {
+          state.chartTarget = state.to;
+        }
+        renderAll();
+      });
+
+      document.getElementById('toSelect').addEventListener('change', (e) => {
+        state.to = e.target.value;
+        state.chartTarget = state.to;
+        renderAll();
+      });
+
+      // Swap button
+      document.getElementById('swapBtn').addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        state.swapRotated = !state.swapRotated;
+        btn.classList.toggle('rotated', state.swapRotated);
+
+        const prevFrom = state.from;
+        state.from = state.to;
+        state.to = prevFrom;
+        state.chartTarget = state.to;
+
+        document.getElementById('fromSelect').value = state.from;
+        document.getElementById('toSelect').value = state.to;
+        renderAll();
+      });
+
+      // Quick amount chips
+      document.querySelectorAll('.quick-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const amt = parseFloat(chip.dataset.amount);
+          state.amount = amt;
+          document.getElementById('amountInput').value = amt;
+
+          document.querySelectorAll('.quick-chip').forEach((c) => {
+            c.className = 'quick-chip rounded-lg border border-[#232a35] bg-[#0b0d10] px-3 py-1.5 text-xs font-semibold text-gray-300 transition hover:border-[#3b82f6] hover:text-white';
+          });
+          chip.className = 'quick-chip rounded-lg border border-[#3b82f6]/60 bg-[#3b82f6]/15 px-3 py-1.5 text-xs font-semibold text-[#60a5fa] transition hover:border-[#3b82f6]';
+
+          renderConverter();
+          renderTable();
+        });
+      });
+
+      // Copy result button (iframe-safe using execCommand fallback)
+      document.getElementById('copyBtn').addEventListener('click', () => {
+        const text = `${document.getElementById('conversionLabel').textContent} ${document.getElementById('conversionOutput').textContent}`;
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(`Copied: ${text}`);
+        } catch {
+          showToast('Press Ctrl+C to copy');
+        }
+        document.body.removeChild(textarea);
+      });
+
+      // Refresh button
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        fetchLiveRates();
+      });
+
+      // Timeframe toggle (7D / 30D)
+      document.querySelectorAll('.tf-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.timeframe = btn.dataset.tf;
+          document.querySelectorAll('.tf-btn').forEach((b) => {
+            b.className = 'tf-btn rounded-lg px-3.5 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white';
+          });
+          btn.className = 'tf-btn rounded-lg bg-[#3b82f6] px-3.5 py-1.5 text-xs font-semibold text-white transition';
+          renderChart();
+          renderTable();
+        });
+      });
+
+      // Type filter pills
+      document.querySelectorAll('.type-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.typeFilter = btn.dataset.type;
+          document.querySelectorAll('.type-btn').forEach((b) => {
+            b.className = 'type-btn rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-400 transition hover:text-white';
+          });
+          btn.className = 'type-btn rounded-lg bg-[#3b82f6] px-3 py-1.5 text-xs font-semibold text-white transition';
+          renderTable();
+        });
+      });
+
+      // Search input
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderTable();
+      });
+
+      // Sortable table headers
+      document.querySelectorAll('th[data-sort]').forEach((th) => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.sortKey = key;
+            state.sortDir = 'desc';
+          }
+          renderTable();
+        });
+      });
+
+      // Clicking a row updates the main Chart.js trend graph
+      document.getElementById('comparisonBody').addEventListener('click', (e) => {
+        const tr = e.target.closest('tr[data-code]');
+        if (!tr) return;
+        state.chartTarget = tr.dataset.code;
+        renderChart();
+        renderTable();
+        document.getElementById('chartTitle').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+
+    // Boot application
+    populateSelects();
+    bindEvents();
+    renderAll();
+    fetchLiveRates();
+  </script>
+</body>
+</html>
